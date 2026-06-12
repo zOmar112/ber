@@ -39,8 +39,8 @@ export default function Dashboard() {
   const [category, setCategory] = useState('كلاسيك');
   const [sizes, setSizes] = useState([]);
   const [selectedColors, setSelectedColors] = useState([]);
-  const [imageFile, setImageFile] = useState(null);
-  const [imagePreview, setImagePreview] = useState(null);
+  const [imageFiles, setImageFiles] = useState([]);
+  const [imagePreviews, setImagePreviews] = useState([]);
 
   // Messages & UI State
   const [nameError, setNameError] = useState('');
@@ -123,8 +123,8 @@ export default function Dashboard() {
       isValid = false;
     }
 
-    if (!imageFile) {
-      setImageError('من فضلك ارفع صورة');
+    if (imageFiles.length === 0) {
+      setImageError('من فضلك ارفع صورة واحدة على الأقل');
       isValid = false;
     }
 
@@ -133,10 +133,10 @@ export default function Dashboard() {
     setUploading(true);
 
     try {
-      // 1. Upload Image
-      const imageUrl = await uploadImage(imageFile);
+      // 1. Upload Images
+      const imageUrls = await Promise.all(imageFiles.map(uploadImage));
+      const firstImage = imageUrls[0] || null;
 
-      // 2. Insert Product into Database
       // 2. Prepare product data
       const productData = {
         name,
@@ -145,7 +145,8 @@ export default function Dashboard() {
         category,
         sizes,
         colors: selectedColors,
-        image: imageUrl,
+        image: firstImage,
+        images: imageUrls,
         is_sold: false
       };
 
@@ -165,8 +166,8 @@ export default function Dashboard() {
         setCategory('كلاسيك');
         setSizes([]);
         setSelectedColors([]);
-        setImageFile(null);
-        setImagePreview(null);
+        setImageFiles([]);
+        setImagePreviews([]);
 
         // Refresh list
         fetchProducts();
@@ -359,22 +360,46 @@ export default function Dashboard() {
 
                 {/* Image Upload */}
                 <div>
-                  <label className="block text-sm font-medium text-charcoal mb-2">صورة المنتج</label>
+                  <label className="block text-sm font-medium text-charcoal mb-2">صور المنتج (الحد الأقصى 5 صور)</label>
                   <input
                     type="file"
                     accept="image/*"
+                    multiple
                     onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        setImageFile(e.target.files[0]);
-                        setImagePreview(URL.createObjectURL(e.target.files[0]));
+                      if (e.target.files) {
+                        const files = Array.from(e.target.files);
+
+                        if (imageFiles.length + files.length > 5) {
+                          setImageError('يمكنك رفع 5 صور كحد أقصى');
+                          return;
+                        }
+
                         setImageError('');
+                        setImageFiles(prev => [...prev, ...files]);
+
+                        const newPreviews = files.map(file => URL.createObjectURL(file));
+                        setImagePreviews(prev => [...prev, ...newPreviews]);
                       }
                     }}
                     className="block w-full text-sm text-charcoal/80 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-gold/10 file:text-gold hover:file:bg-gold/20 cursor-pointer border border-charcoal/20 p-2 rounded-xl bg-white"
                   />
-                  {imagePreview && (
-                    <div className="mt-3">
-                      <img src={imagePreview} alt="Preview" className="w-24 h-32 object-cover rounded-lg border border-gold/20 shadow-sm" />
+                  {imagePreviews.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-3">
+                      {imagePreviews.map((preview, idx) => (
+                        <div key={idx} className="relative">
+                          <img src={preview} alt={`Preview ${idx + 1}`} className="w-20 h-28 object-cover rounded-lg border border-gold/20 shadow-sm" />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setImageFiles(prev => prev.filter((_, i) => i !== idx));
+                              setImagePreviews(prev => prev.filter((_, i) => i !== idx));
+                            }}
+                            className="absolute -top-2 -right-2 bg-white text-red-500 rounded-full shadow-md hover:bg-red-50 p-1 border border-red-200"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   )}
                   {imageError && <p className="text-red-500 text-xs mt-1">{imageError}</p>}
@@ -459,8 +484,8 @@ export default function Dashboard() {
                         <button
                           onClick={() => handleToggleSold(product.id, product.is_sold)}
                           className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors border focus:outline-none ${product.is_sold
-                              ? 'bg-white border-orange-500 text-orange-500 hover:bg-orange-50'
-                              : 'bg-orange-500 border-orange-500 text-white hover:bg-orange-600'
+                            ? 'bg-white border-orange-500 text-orange-500 hover:bg-orange-50'
+                            : 'bg-orange-500 border-orange-500 text-white hover:bg-orange-600'
                             }`}
                         >
                           {product.is_sold ? 'إعادة عرض' : 'تم البيع'}

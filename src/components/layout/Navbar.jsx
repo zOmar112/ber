@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import logo from '../../assets/logo.jpg';
 
 export default function Navbar() {
   const location = useLocation();
@@ -39,8 +40,9 @@ export default function Navbar() {
         <div className="flex justify-between h-16 items-center">
           {/* Logo on the right side in RTL */}
           <div className="flex-shrink-0 flex items-center">
-            <Link to="/" className="text-2xl font-bold text-charcoal tracking-tight hover:text-gold transition-colors">
-              عالم العبايات
+            <Link to="/" className="flex items-center gap-3 text-2xl font-bold text-charcoal tracking-tight hover:text-gold transition-colors">
+              <img src={logo} alt="BerStore Logo" className="h-10 w-10 object-cover rounded-full border border-gold/30 shadow-sm" />
+              <span>BerStore</span>
             </Link>
           </div>
 
