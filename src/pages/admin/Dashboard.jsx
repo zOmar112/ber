@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { Trash2, RefreshCw, CheckCircle, PackageOpen, X } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import Loader from '../../components/Loader';
 
 const presetColors = [
   { hex: '#000000', name: 'أسود' },
@@ -36,7 +38,7 @@ export default function Dashboard() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
-  const [category, setCategory] = useState('كلاسيك');
+  const [category, setCategory] = useState('كويتي');
   const [sizes, setSizes] = useState([]);
   const [selectedColors, setSelectedColors] = useState([]);
   const [imageFiles, setImageFiles] = useState([]);
@@ -49,8 +51,13 @@ export default function Dashboard() {
   const [successMessage, setSuccessMessage] = useState('');
   const [uploading, setUploading] = useState(false);
 
-  const availableSizes = ['S', 'M', 'L', 'XL'];
-  const categories = ['كلاسيك', 'مطرزة', 'كاجوال'];
+  const [activeTab, setActiveTab] = useState('products');
+  const [subscribers, setSubscribers] = useState([]);
+  const [loadingSubscribers, setLoadingSubscribers] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const availableSizes = ['50', '52', '54', '56', '58', '60', '62'];
+  const categories = ['كويتي', 'إماراتي', 'سعودي', 'قطري'];
 
   const fetchProducts = async () => {
     setLoading(true);
@@ -62,9 +69,32 @@ export default function Dashboard() {
     setLoading(false);
   };
 
+  const fetchSubscribers = async () => {
+    setLoadingSubscribers(true);
+    const { data } = await supabase
+      .from('subscribers')
+      .select('*')
+      .order('created_at', { ascending: false });
+    setSubscribers(data || []);
+    setLoadingSubscribers(false);
+  };
+
   useEffect(() => {
     fetchProducts();
   }, []);
+
+  useEffect(() => {
+    if (activeTab === 'subscribers') {
+      fetchSubscribers();
+    }
+  }, [activeTab]);
+
+  const handleCopyNumbers = () => {
+    const numbers = subscribers.map(sub => sub.phone).join(',');
+    navigator.clipboard.writeText(numbers);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   const handleLogout = () => {
     localStorage.removeItem('isAdmin');
@@ -81,13 +111,13 @@ export default function Dashboard() {
 
   const uploadImage = async (file) => {
     const fileExt = file.name.split('.').pop();
-    const fileName = `${Date.now()}.${fileExt}`;
+    const fileName = `${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
 
     const { data, error } = await supabase.storage
       .from('products-images')
       .upload(fileName, file, {
         cacheControl: '3600',
-        upsert: false
+        upsert: true
       });
 
     if (error) {
@@ -163,7 +193,7 @@ export default function Dashboard() {
         setName('');
         setDescription('');
         setPrice('');
-        setCategory('كلاسيك');
+        setCategory('كويتي');
         setSizes([]);
         setSelectedColors([]);
         setImageFiles([]);
@@ -200,6 +230,39 @@ export default function Dashboard() {
 
   const handleDeleteProduct = async (id) => {
     if (window.confirm('هل أنت متأكد من الحذف؟')) {
+      const product = products.find(p => p.id === id);
+      if (product) {
+        try {
+          const getFileNameFromUrl = (url) => {
+            if (!url) return null;
+            const parts = url.split('/products-images/');
+            return parts[1] || null;
+          };
+
+          const filesToDelete = [];
+          if (product.image) {
+            const fileName = getFileNameFromUrl(product.image);
+            if (fileName) filesToDelete.push(fileName);
+          }
+          if (product.images && product.images.length > 0) {
+            product.images.forEach(img => {
+              const fileName = getFileNameFromUrl(img);
+              if (fileName && !filesToDelete.includes(fileName)) {
+                filesToDelete.push(fileName);
+              }
+            });
+          }
+
+          if (filesToDelete.length > 0) {
+            await supabase.storage
+              .from('products-images')
+              .remove(filesToDelete);
+          }
+        } catch (err) {
+          console.error('Error deleting images from storage:', err);
+        }
+      }
+
       const { error } = await supabase
         .from('products')
         .delete()
@@ -214,14 +277,19 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-cream pb-12 animate-fade-in">
+    <motion.div
+      initial={{ opacity: 0, y: 30 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6, ease: "easeOut" }}
+      className="min-h-screen bg-cream pb-12 font-tajawal"
+    >
       {/* Top Bar */}
-      <div className="bg-white shadow-sm border-b border-gold/10 px-4 sm:px-6 lg:px-8 py-4 sticky top-0 z-50">
+      <div className="bg-white shadow-[0_2px_20px_rgba(44,24,16,0.04)] border-b border-primary-light/30 px-4 sm:px-6 lg:px-8 py-4 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <h1 className="text-2xl font-bold text-charcoal">لوحة التحكم</h1>
+          <h1 className="text-2xl font-bold text-dark">لوحة التحكم</h1>
           <button
             onClick={handleLogout}
-            className="px-5 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg font-medium transition-colors shadow-sm"
+            className="px-5 py-2 bg-red-500 hover:bg-red-600 text-white rounded-full font-medium transition-all duration-300 shadow-sm"
           >
             تسجيل خروج
           </button>
@@ -229,285 +297,346 @@ export default function Dashboard() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-        <div className="flex flex-col lg:flex-row gap-8">
+        {/* Tabs */}
+        <div className="flex gap-4 mb-8 border-b border-primary-light/30 pb-4">
+          <button
+            onClick={() => setActiveTab('products')}
+            className={`px-6 py-2 rounded-full font-bold transition-all ${activeTab === 'products' ? 'bg-primary text-white shadow-md' : 'bg-white text-dark/70 hover:bg-primary/10'}`}
+          >
+            المنتجات
+          </button>
+          <button
+            onClick={() => setActiveTab('subscribers')}
+            className={`px-6 py-2 rounded-full font-bold transition-all ${activeTab === 'subscribers' ? 'bg-primary text-white shadow-md' : 'bg-white text-dark/70 hover:bg-primary/10'}`}
+          >
+            المشتركين
+          </button>
+        </div>
 
-          {/* Right Side: Add Product Form */}
-          <div className="w-full lg:w-1/3 order-1 lg:order-2">
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gold/10 sticky top-24">
-              <h2 className="text-xl font-bold text-charcoal mb-6 border-b border-gold/10 pb-4">إضافة منتج جديد</h2>
+        {activeTab === 'products' ? (
+          <div className="flex flex-col lg:flex-row gap-8">
 
-              {successMessage && (
-                <div className="mb-6 p-4 bg-green-50 text-green-700 border border-green-200 rounded-xl flex items-center gap-2">
-                  <CheckCircle className="w-5 h-5" />
-                  {successMessage}
-                </div>
-              )}
+            {/* Right Side: Add Product Form */}
+            <div className="w-full lg:w-1/3 order-1 lg:order-2">
+              <div className="bg-white rounded-2xl p-6 shadow-[0_4px_40px_rgba(160,104,122,0.06)] border border-primary-light/30 sticky top-24">
+                <h2 className="text-xl font-bold text-dark mb-6 border-b border-primary-light/30 pb-4">إضافة منتج جديد</h2>
 
-              <form onSubmit={handleAddProduct} className="space-y-5">
-                <div>
-                  <label className="block text-sm font-medium text-charcoal mb-1">اسم المنتج</label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      setNameError('');
-                    }}
-                    className={`w-full px-4 py-2 rounded-xl border focus:ring-1 outline-none transition-colors ${nameError ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-charcoal/20 focus:border-gold focus:ring-gold'}`}
-                  />
-                  {nameError && <p className="text-red-500 text-xs mt-1">{nameError}</p>}
-                </div>
+                {successMessage && (
+                  <div className="mb-6 p-4 bg-green-50 text-green-700 border border-green-200 rounded-xl flex items-center gap-2">
+                    <CheckCircle className="w-5 h-5" />
+                    {successMessage}
+                  </div>
+                )}
 
-                <div>
-                  <label className="block text-sm font-medium text-charcoal mb-1">الوصف</label>
-                  <textarea
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    rows="3"
-                    className="w-full px-4 py-2 rounded-xl border border-charcoal/20 focus:border-gold focus:ring-1 focus:ring-gold outline-none transition-colors resize-none"
-                  ></textarea>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
+                <form onSubmit={handleAddProduct} className="space-y-5">
                   <div>
-                    <label className="block text-sm font-medium text-charcoal mb-1">السعر</label>
+                    <label className="block text-sm font-medium text-dark mb-1">اسم المنتج</label>
                     <input
-                      type="number"
-                      value={price}
+                      type="text"
+                      value={name}
                       onChange={(e) => {
-                        setPrice(e.target.value);
-                        setPriceError('');
+                        setName(e.target.value);
+                        setNameError('');
                       }}
-                      placeholder="بالجنيه المصري"
-                      className={`w-full px-4 py-2 rounded-xl border focus:ring-1 outline-none transition-colors ${priceError ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-charcoal/20 focus:border-gold focus:ring-gold'}`}
+                      className={`w-full px-4 py-2 rounded-xl border focus:ring-1 outline-none transition-colors duration-300 ${nameError ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-dark/15 focus:border-primary focus:ring-primary'}`}
                     />
-                    {priceError && <p className="text-red-500 text-xs mt-1">{priceError}</p>}
+                    {nameError && <p className="text-red-500 text-xs mt-1">{nameError}</p>}
                   </div>
+
                   <div>
-                    <label className="block text-sm font-medium text-charcoal mb-1">القسم</label>
-                    <select
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                      className="w-full px-4 py-2 rounded-xl border border-charcoal/20 focus:border-gold focus:ring-1 focus:ring-gold outline-none transition-colors bg-white"
-                    >
-                      {categories.map(cat => (
-                        <option key={cat} value={cat}>{cat}</option>
-                      ))}
-                    </select>
+                    <label className="block text-sm font-medium text-dark mb-1">الوصف</label>
+                    <textarea
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      rows="3"
+                      className="w-full px-4 py-2 rounded-xl border border-dark/15 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors duration-300 resize-none"
+                    ></textarea>
                   </div>
-                </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-charcoal mb-2">المقاسات</label>
-                  <div className="flex flex-wrap gap-3">
-                    {availableSizes.map(size => (
-                      <label key={size} className="flex items-center gap-1 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={sizes.includes(size)}
-                          onChange={() => handleSizeToggle(size)}
-                          className="w-4 h-4 text-gold rounded border-charcoal/30 focus:ring-gold accent-gold"
-                        />
-                        <span className="text-sm font-medium text-charcoal/80 dir-ltr inline-block">{size}</span>
-                      </label>
-                    ))}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-dark mb-1">السعر</label>
+                      <input
+                        type="number"
+                        value={price}
+                        onChange={(e) => {
+                          setPrice(e.target.value);
+                          setPriceError('');
+                        }}
+                        placeholder="بالجنيه المصري"
+                        className={`w-full px-4 py-2 rounded-xl border focus:ring-1 outline-none transition-colors duration-300 ${priceError ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-dark/15 focus:border-primary focus:ring-primary'}`}
+                      />
+                      {priceError && <p className="text-red-500 text-xs mt-1">{priceError}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-dark mb-1">القسم</label>
+                      <select
+                        value={category}
+                        onChange={(e) => setCategory(e.target.value)}
+                        className="w-full px-4 py-2 rounded-xl border border-dark/15 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors duration-300 bg-white"
+                      >
+                        {categories.map(cat => (
+                          <option key={cat} value={cat}>{cat}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                </div>
 
-                {/* Color Picker */}
-                <div>
-                  <label className="block text-sm font-medium text-charcoal mb-2">الألوان</label>
-                  <div className="flex flex-wrap gap-2 mb-3">
-                    {presetColors.map((color, idx) => {
-                      const isSelected = selectedColors.some(c => c.hex === color.hex);
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => {
-                            if (isSelected) {
-                              setSelectedColors(prev => prev.filter(c => c.hex !== color.hex));
-                            } else {
-                              setSelectedColors(prev => [...prev, color]);
-                            }
-                          }}
-                          className={`w-8 h-8 rounded-full border shadow-sm transition-all focus:outline-none ${isSelected ? 'ring-2 ring-gold ring-offset-2 border-gold scale-110' : 'border-charcoal/20 hover:scale-105'}`}
-                          style={{ backgroundColor: color.hex }}
-                          title={color.name}
-                        />
-                      );
-                    })}
-                  </div>
-                  {/* Selected Colors Tags */}
-                  {selectedColors.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      {selectedColors.map((color, idx) => (
-                        <div key={idx} className="flex items-center gap-2 bg-cream px-3 py-1.5 rounded-full border border-gold/30 text-xs text-charcoal shadow-sm">
-                          <span className="w-3 h-3 rounded-sm border border-charcoal/10" style={{ backgroundColor: color.hex }}></span>
-                          <span className="font-medium">{color.name}</span>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedColors(prev => prev.filter(c => c.hex !== color.hex))}
-                            className="text-red-500 hover:text-red-700 focus:outline-none"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
+                  <div>
+                    <label className="block text-sm font-medium text-dark mb-2">المقاسات</label>
+                    <div className="flex flex-wrap gap-3">
+                      {availableSizes.map(size => (
+                        <label key={size} className="flex items-center gap-1 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={sizes.includes(size)}
+                            onChange={() => handleSizeToggle(size)}
+                            className="w-4 h-4 text-primary rounded border-dark/20 focus:ring-primary accent-primary"
+                          />
+                          <span className="text-sm font-medium text-dark/70 dir-ltr inline-block">{size}</span>
+                        </label>
                       ))}
                     </div>
-                  )}
-                </div>
+                  </div>
 
-                {/* Image Upload */}
-                <div>
-                  <label className="block text-sm font-medium text-charcoal mb-2">صور المنتج (الحد الأقصى 5 صور)</label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={(e) => {
-                      if (e.target.files) {
-                        const files = Array.from(e.target.files);
-
-                        if (imageFiles.length + files.length > 5) {
-                          setImageError('يمكنك رفع 5 صور كحد أقصى');
-                          return;
-                        }
-
-                        setImageError('');
-                        setImageFiles(prev => [...prev, ...files]);
-
-                        const newPreviews = files.map(file => URL.createObjectURL(file));
-                        setImagePreviews(prev => [...prev, ...newPreviews]);
-                      }
-                    }}
-                    className="block w-full text-sm text-charcoal/80 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-gold/10 file:text-gold hover:file:bg-gold/20 cursor-pointer border border-charcoal/20 p-2 rounded-xl bg-white"
-                  />
-                  {imagePreviews.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-3">
-                      {imagePreviews.map((preview, idx) => (
-                        <div key={idx} className="relative">
-                          <img src={preview} alt={`Preview ${idx + 1}`} className="w-20 h-28 object-cover rounded-lg border border-gold/20 shadow-sm" />
+                  {/* Color Picker */}
+                  <div>
+                    <label className="block text-sm font-medium text-dark mb-2">الألوان</label>
+                    <div className="flex flex-wrap gap-2 mb-3">
+                      {presetColors.map((color, idx) => {
+                        const isSelected = selectedColors.some(c => c.hex === color.hex);
+                        return (
                           <button
+                            key={idx}
                             type="button"
                             onClick={() => {
-                              setImageFiles(prev => prev.filter((_, i) => i !== idx));
-                              setImagePreviews(prev => prev.filter((_, i) => i !== idx));
+                              if (isSelected) {
+                                setSelectedColors(prev => prev.filter(c => c.hex !== color.hex));
+                              } else {
+                                setSelectedColors(prev => [...prev, color]);
+                              }
                             }}
-                            className="absolute -top-2 -right-2 bg-white text-red-500 rounded-full shadow-md hover:bg-red-50 p-1 border border-red-200"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
+                            className={`w-8 h-8 rounded-full border shadow-sm transition-all duration-300 focus:outline-none ${isSelected ? 'ring-2 ring-primary ring-offset-2 border-primary scale-110' : 'border-dark/15 hover:scale-105'}`}
+                            style={{ backgroundColor: color.hex }}
+                            title={color.name}
+                          />
+                        );
+                      })}
                     </div>
-                  )}
-                  {imageError && <p className="text-red-500 text-xs mt-1">{imageError}</p>}
-                </div>
+                    {/* Selected Colors Tags */}
+                    {selectedColors.length > 0 && (
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        {selectedColors.map((color, idx) => (
+                          <div key={idx} className="flex items-center gap-2 bg-primary-light/30 px-3 py-1.5 rounded-full border border-primary/20 text-xs text-dark shadow-sm">
+                            <span className="w-3 h-3 rounded-sm border border-dark/10" style={{ backgroundColor: color.hex }}></span>
+                            <span className="font-medium">{color.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedColors(prev => prev.filter(c => c.hex !== color.hex))}
+                              className="text-red-500 hover:text-red-700 focus:outline-none"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
 
-                <button
-                  type="submit"
-                  disabled={uploading}
-                  className={`w-full mt-2 text-white font-bold py-3 px-4 rounded-xl transition-colors shadow-md flex justify-center items-center gap-2 ${uploading ? 'bg-charcoal/50 cursor-not-allowed' : 'bg-charcoal hover:bg-gold hover:shadow-lg'}`}
-                >
-                  {uploading ? (
-                    <>
-                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      جاري الإضافة...
-                    </>
-                  ) : (
-                    'إضافة منتج'
-                  )}
-                </button>
-              </form>
-            </div>
-          </div>
+                  {/* Image Upload */}
+                  <div>
+                    <label className="block text-sm font-medium text-dark mb-2">صور المنتج (الحد الأقصى 5 صور)</label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={(e) => {
+                        if (e.target.files) {
+                          const files = Array.from(e.target.files);
 
-          {/* Left Side: Products List */}
-          <div className="w-full lg:w-2/3 order-2 lg:order-1">
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gold/10 min-h-[500px]">
-              <div className="flex justify-between items-center mb-6 border-b border-gold/10 pb-4">
-                <h2 className="text-xl font-bold text-charcoal flex items-center gap-2">
-                  <PackageOpen className="w-6 h-6 text-gold" />
-                  المنتجات الحالية ({products.length})
-                </h2>
-                <button
-                  onClick={fetchProducts}
-                  className="p-2 text-charcoal/60 hover:text-gold transition-colors focus:outline-none"
-                  title="تحديث القائمة"
-                >
-                  <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
-                </button>
+                          if (imageFiles.length + files.length > 5) {
+                            setImageError('يمكنك رفع 5 صور كحد أقصى');
+                            return;
+                          }
+
+                          setImageError('');
+                          setImageFiles(prev => [...prev, ...files]);
+
+                          const newPreviews = files.map(file => URL.createObjectURL(file));
+                          setImagePreviews(prev => [...prev, ...newPreviews]);
+                        }
+                      }}
+                      className="block w-full text-sm text-dark/70 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary-light/50 file:text-primary hover:file:bg-primary-light cursor-pointer border border-dark/15 p-2 rounded-xl bg-white transition-colors duration-300"
+                    />
+                    {imagePreviews.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-3">
+                        {imagePreviews.map((preview, idx) => (
+                          <div key={idx} className="relative">
+                            <img src={preview} alt={`Preview ${idx + 1}`} className="w-20 h-28 object-cover rounded-lg border border-primary-light shadow-sm" />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setImageFiles(prev => prev.filter((_, i) => i !== idx));
+                                setImagePreviews(prev => prev.filter((_, i) => i !== idx));
+                              }}
+                              className="absolute -top-2 -right-2 bg-white text-red-500 rounded-full shadow-md hover:bg-red-50 p-1 border border-red-200 transition-colors duration-300"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {imageError && <p className="text-red-500 text-xs mt-1">{imageError}</p>}
+                  </div>
+
+                  <motion.button
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.98 }}
+                    type="submit"
+                    disabled={uploading}
+                    className={`shine-effect w-full mt-2 text-white font-bold py-3 px-4 rounded-full transition-all duration-300 shadow-md flex justify-center items-center gap-2 ${uploading ? 'bg-primary/50 cursor-not-allowed' : 'bg-primary hover:bg-primary-dark hover:shadow-lg'}`}
+                  >
+                    {uploading ? (
+                      <>
+                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        جاري الإضافة...
+                      </>
+                    ) : (
+                      'إضافة منتج'
+                    )}
+                  </motion.button>
+                </form>
               </div>
-
-              {loading && products.length === 0 ? (
-                <div className="flex justify-center items-center h-40">
-                  <div className="w-10 h-10 border-4 border-gold border-t-transparent rounded-full animate-spin"></div>
-                </div>
-              ) : products.length === 0 ? (
-                <div className="text-center py-16 text-charcoal/50">
-                  لا توجد منتجات حالياً. أضف منتجك الأول!
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {products.map(product => (
-                    <div key={product.id} className="flex flex-col sm:flex-row items-center gap-4 p-4 border border-charcoal/10 rounded-xl hover:bg-cream/30 transition-colors">
-                      <div className="w-16 h-20 flex-shrink-0 bg-cream rounded-md overflow-hidden border border-gold/10">
-                        {product.image ? (
-                          <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-xs text-charcoal/40">لا صورة</div>
-                        )}
-                      </div>
-
-                      <div className="flex-grow text-center sm:text-right">
-                        <h3 className="font-bold text-charcoal">{product.name}</h3>
-                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-1">
-                          <span className="text-xs px-2 py-0.5 bg-gold/10 text-gold rounded-full border border-gold/20">
-                            {product.category}
-                          </span>
-                          <span className="text-sm font-medium text-charcoal/70 dir-ltr">
-                            {product.price.toLocaleString('ar-EG')} ج.م
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-center gap-3 mt-4 sm:mt-0">
-                        <div className="min-w-[80px] text-center">
-                          {product.is_sold ? (
-                            <span className="inline-block px-3 py-1 bg-red-100 text-red-700 text-xs font-bold rounded-full">تم البيع</span>
-                          ) : (
-                            <span className="inline-block px-3 py-1 bg-green-100 text-green-700 text-xs font-bold rounded-full">متاح</span>
-                          )}
-                        </div>
-
-                        <button
-                          onClick={() => handleToggleSold(product.id, product.is_sold)}
-                          className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors border focus:outline-none ${product.is_sold
-                            ? 'bg-white border-orange-500 text-orange-500 hover:bg-orange-50'
-                            : 'bg-orange-500 border-orange-500 text-white hover:bg-orange-600'
-                            }`}
-                        >
-                          {product.is_sold ? 'إعادة عرض' : 'تم البيع'}
-                        </button>
-
-                        <button
-                          onClick={() => handleDeleteProduct(product.id)}
-                          className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors border border-transparent hover:border-red-200 focus:outline-none"
-                          title="حذف المنتج"
-                        >
-                          <Trash2 className="w-5 h-5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
-          </div>
 
-        </div>
+            {/* Left Side: Products List */}
+            <div className="w-full lg:w-2/3 order-2 lg:order-1">
+              <div className="bg-white rounded-2xl p-6 shadow-[0_4px_40px_rgba(160,104,122,0.06)] border border-primary-light/30 min-h-[500px]">
+                <div className="flex justify-between items-center mb-6 border-b border-primary-light/30 pb-4">
+                  <h2 className="text-xl font-bold text-dark flex items-center gap-2">
+                    <PackageOpen className="w-6 h-6 text-primary" />
+                    المنتجات الحالية ({products.length})
+                  </h2>
+                  <button
+                    onClick={fetchProducts}
+                    className="p-2 text-dark/50 hover:text-primary transition-colors duration-300 focus:outline-none"
+                    title="تحديث القائمة"
+                  >
+                    <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+                  </button>
+                </div>
+
+                {loading && products.length === 0 ? (
+                  <div className="flex justify-center items-center h-40">
+                    <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+                  </div>
+                ) : products.length === 0 ? (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="text-center py-16 text-dark/40"
+                  >
+                    لا توجد منتجات حالياً. أضف منتجك الأول!
+                  </motion.div>
+                ) : (
+                  <motion.div layout className="space-y-4">
+                    <AnimatePresence>
+                      {products.map((product, index) => (
+                        <motion.div
+                          layout
+                          key={product.id}
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: 20 }}
+                          transition={{ duration: 0.3, delay: index * 0.05 }}
+                          className="flex flex-col sm:flex-row items-center gap-4 p-4 border border-dark/8 rounded-xl hover:bg-cream/50 transition-all duration-300"
+                        >
+                          <div className="w-16 h-20 flex-shrink-0 bg-cream rounded-md overflow-hidden border border-primary-light/40">
+                            {product.image ? (
+                              <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-xs text-dark/30">لا صورة</div>
+                            )}
+                          </div>
+
+                          <div className="flex-grow text-center sm:text-right">
+                            <h3 className="font-bold text-dark">{product.name}</h3>
+                            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-1">
+                              <span className="text-xs px-2 py-0.5 bg-primary-light text-primary rounded-full font-bold">
+                                {product.category}
+                              </span>
+                              <span className="text-sm font-medium text-gold dir-ltr">
+                                {product.price.toLocaleString('ar-EG')} ج.م
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-center gap-3 mt-4 sm:mt-0">
+                            <div className="min-w-[80px] text-center">
+                              {product.is_sold ? (
+                                <span className="inline-block px-3 py-1 bg-red-100 text-red-700 text-xs font-bold rounded-full">تم البيع</span>
+                              ) : (
+                                <span className="inline-block px-3 py-1 bg-green-100 text-green-700 text-xs font-bold rounded-full">متاح</span>
+                              )}
+                            </div>
+
+                            <button
+                              onClick={() => handleToggleSold(product.id, product.is_sold)}
+                              className={`px-3 py-1.5 text-sm font-medium rounded-full transition-all duration-300 border focus:outline-none ${product.is_sold
+                                ? 'bg-white border-orange-500 text-orange-500 hover:bg-orange-50'
+                                : 'bg-orange-500 border-orange-500 text-white hover:bg-orange-600'
+                                }`}
+                            >
+                              {product.is_sold ? 'إعادة عرض' : 'تم البيع'}
+                            </button>
+
+                            <button
+                              onClick={() => handleDeleteProduct(product.id)}
+                              className="p-1.5 text-red-500 hover:bg-red-50 rounded-full transition-all duration-300 border border-transparent hover:border-red-200 focus:outline-none"
+                              title="حذف المنتج"
+                            >
+                              <Trash2 className="w-5 h-5" />
+                            </button>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+                  </motion.div>
+                )}
+              </div>
+            </div>
+
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl p-6 shadow-[0_4px_40px_rgba(160,104,122,0.06)] border border-primary-light/30">
+            <div className="flex justify-between items-center mb-6 border-b border-primary-light/30 pb-4">
+              <h2 className="text-xl font-bold text-dark">المشتركين ({subscribers.length})</h2>
+              <button
+                onClick={handleCopyNumbers}
+                className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg font-medium transition-all duration-300 shadow-sm flex items-center gap-2"
+              >
+                {copied ? 'تم النسخ' : 'نسخ كل الأرقام'}
+              </button>
+            </div>
+            {loadingSubscribers ? (
+              <div className="flex justify-center items-center h-40">
+                <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+              </div>
+            ) : subscribers.length === 0 ? (
+              <div className="text-center py-16 text-dark/40">لا يوجد مشتركين حالياً.</div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {subscribers.map((sub, idx) => (
+                  <div key={sub.id || idx} className="p-4 border border-dark/10 rounded-xl bg-cream/30 text-center font-medium text-dark dir-ltr">
+                    {sub.phone}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </motion.div>
   );
 }

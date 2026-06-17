@@ -1,0 +1,13 @@
+@echo off
+:: 1. الانتقال إلى مجلد المشروع
+cd /d "C:\Users\Test\.gemini\antigravity\scratch"
+
+:: 2. فتح المشروع في VS Code
+start code .
+
+:: 3. تشغيل السيرفر (npm run dev) في نافذة CMD مستقلة في الخلفية حتى لا يتوقف السكربت
+start cmd /k "npm run dev"
+
+:: 4. الانتظار لمدة 3 ثوانٍ للتأكد من بدء تشغيل السيرفر، ثم فتح المتصفح تلقائياً
+timeout /t 3 /nobreak >nul
+start http://localhost:5173
