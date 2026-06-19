@@ -3,9 +3,29 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { motion } from 'framer-motion';
 import { isNewProduct } from '../utils/helpers';
+import { User } from 'lucide-react';
 
 export default function Home() {
   const [featuredProducts, setFeaturedProducts] = useState([]);
+  const [reviews, setReviews] = useState([]);
+
+  const [reviewForm, setReviewForm] = useState({ name: '', rating: 5, comment: '' });
+  const [reviewSuccess, setReviewSuccess] = useState(false);
+
+  const handleReviewSubmit = async () => {
+    if (!reviewForm.name || !reviewForm.comment) return;
+    await supabase.from('reviews').insert([reviewForm]);
+    setReviewSuccess(true);
+    setReviewForm({ name: '', rating: 5, comment: '' });
+    // Refresh reviews
+    const { data } = await supabase
+      .from('reviews')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(6);
+    setReviews(data || []);
+    setTimeout(() => setReviewSuccess(false), 3000);
+  };
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -17,7 +37,16 @@ export default function Home() {
         .limit(3);
       setFeaturedProducts(data || []);
     };
+    const fetchReviews = async () => {
+      const { data } = await supabase
+        .from('reviews')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(6);
+      setReviews(data || []);
+    };
     fetchProducts();
+    fetchReviews();
   }, []);
 
   const storyText = "نقدم أرقى تشكيلات العبايات المصممة بعناية لتناسب ذوقك وأناقتك";
@@ -232,6 +261,139 @@ export default function Home() {
               </motion.span>
             ))}
           </p>
+        </div>
+      </section>
+
+      {/* ===== REVIEWS SECTION ===== */}
+      {reviews.length > 0 && (
+        <>
+          <motion.div 
+            initial={{ width: 0 }}
+            whileInView={{ width: "100%" }}
+            viewport={{ once: true }}
+            transition={{ duration: 1.5, ease: "easeInOut" }}
+            className="h-[1px] bg-gradient-to-r from-transparent via-gold to-transparent"
+          ></motion.div>
+          <section className="py-20 px-4 sm:px-6 lg:px-8 bg-cream dark:bg-dark text-center">
+            <div className="max-w-[1100px] mx-auto">
+              <div className="mb-8">
+                <motion.h2 
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.6 }}
+                  className="text-4xl md:text-[40px] font-bold text-[#2C1810] dark:text-[#FAF6F5] mb-4 font-heading-1"
+                >
+                  آراء عملائنا
+                </motion.h2>
+                <motion.div 
+                  initial={{ width: 0 }}
+                  whileInView={{ width: "4rem" }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.8, delay: 0.2 }}
+                  className="h-[1px] bg-gradient-to-r from-transparent via-gold to-transparent mx-auto mt-4"
+                ></motion.div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {reviews.map((r, index) => (
+                  <motion.div 
+                    key={r.id} 
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.5, delay: index * 0.1 }}
+                    className="bg-[#FFFFFF] dark:bg-[#2C1820] border border-[#E8D5D8] dark:border-[#4D3040] rounded-2xl py-8 px-6 shadow-[0_4px_20px_rgba(0,0,0,0.08)] text-right flex flex-col relative"
+                  >
+                    <div className="absolute top-4 right-6 text-[#C9A87C] text-[48px] font-serif leading-none select-none opacity-80">
+                      "
+                    </div>
+                    <p className="text-[15px] leading-[1.7] text-[#2C1810] dark:text-[#FAF6F5] flex-grow z-10 pt-8">
+                      {r.comment}
+                    </p>
+                    <div className="mt-3 flex flex-col items-end">
+                      <div className="text-[#C9A87C] text-[18px] tracking-widest mb-1 dir-ltr">
+                        {'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}
+                      </div>
+                      <strong className="text-[16px] font-bold text-[#2C1810] dark:text-[#FAF6F5] mt-3">{r.name}</strong>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+          </section>
+        </>
+      )}
+
+      {/* ===== SUBMIT REVIEW FORM ===== */}
+      <motion.div 
+        initial={{ width: 0 }}
+        whileInView={{ width: "100%" }}
+        viewport={{ once: true }}
+        transition={{ duration: 1.5, ease: "easeInOut" }}
+        className="h-[1px] bg-gradient-to-r from-transparent via-gold to-transparent"
+      ></motion.div>
+      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-cream dark:bg-dark text-center">
+        <div className="max-w-[1100px] mx-auto flex justify-center">
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+            className="w-full max-w-[500px] bg-[#FFFFFF] dark:bg-[#2C1820] border border-[#E8D5D8] dark:border-[#4D3040] rounded-2xl p-10 shadow-[0_4px_20px_rgba(0,0,0,0.08)] text-right"
+          >
+            <div className="text-center mb-6">
+              <h2 className="font-heading-1 text-[28px] text-[#2C1810] dark:text-[#FAF6F5] mb-2">شاركينا رأيك</h2>
+              <p className="text-sm text-[#2C1810]/60 dark:text-[#FAF6F5]/60">رأيك يهمنا ويسعدنا</p>
+            </div>
+
+            <input 
+              placeholder="اسمك" 
+              value={reviewForm.name} 
+              onChange={e => setReviewForm({...reviewForm, name: e.target.value})} 
+              className="w-full mb-4 py-[14px] px-4 border border-[#E8D5D8] dark:border-[#4D3040] rounded-[10px] bg-transparent text-[#2C1810] dark:text-[#FAF6F5] focus:border-[#A0687A] focus:ring-1 focus:ring-[#A0687A] outline-none transition-all placeholder:text-[#2C1810]/40 dark:placeholder:text-[#FAF6F5]/40" 
+            />
+            
+            <textarea 
+              placeholder="اكتبي تجربتك..." 
+              value={reviewForm.comment}
+              onChange={e => setReviewForm({...reviewForm, comment: e.target.value})} 
+              className="w-full mb-4 py-[14px] px-4 border border-[#E8D5D8] dark:border-[#4D3040] rounded-[10px] bg-transparent text-[#2C1810] dark:text-[#FAF6F5] focus:border-[#A0687A] focus:ring-1 focus:ring-[#A0687A] outline-none transition-all placeholder:text-[#2C1810]/40 dark:placeholder:text-[#FAF6F5]/40 resize-none" 
+              rows="4" 
+            />
+            
+            <div className="my-5 flex justify-center gap-2" dir="ltr">
+              {[1,2,3,4,5].map(star => (
+                <span 
+                  key={star} 
+                  onClick={() => setReviewForm({...reviewForm, rating: star})}
+                  className="cursor-pointer text-[32px] transition-transform hover:scale-110"
+                  style={{color: star <= reviewForm.rating ? '#C9A87C' : '#ccc'}}
+                >
+                  ★
+                </span>
+              ))}
+            </div>
+            
+            <button 
+              onClick={handleReviewSubmit} 
+              className="w-full py-[14px] bg-[#A0687A] hover:bg-[#8B5468] text-white rounded-full font-semibold transition-colors duration-300"
+            >
+              إرسال الرأي
+            </button>
+            
+            {reviewSuccess && (
+              <motion.p 
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4 }}
+                className="mt-6 text-[#A0687A] text-center font-medium flex items-center justify-center gap-2"
+              >
+                <span className="text-gold text-lg">✨</span>
+                شكراً! تم إرسال رأيك بنجاح 🌸
+              </motion.p>
+            )}
+          </motion.div>
         </div>
       </section>
     </motion.div>

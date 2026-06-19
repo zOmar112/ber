@@ -1,41 +1,6 @@
-import { useState } from 'react';
-import { supabase } from '../../lib/supabase';
 import logo from '../../assets/logo.jpg';
 
 export default function Footer() {
-  const [phone, setPhone] = useState('');
-  const [status, setStatus] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
-
-  const handleSubscribe = async (e) => {
-    e.preventDefault();
-    setErrorMessage('');
-    
-    const phoneRegex = /^01\d{9}$/;
-    if (!phoneRegex.test(phone)) {
-      setStatus('error');
-      setErrorMessage('الرقم يجب أن يكون 11 رقماً ويبدأ بـ 01');
-      return;
-    }
-
-    setStatus('loading');
-    
-    const { error } = await supabase
-      .from('subscribers')
-      .insert([{ phone }]);
-
-    if (error) {
-      setStatus('error');
-      if (error.code === '23505') {
-        setErrorMessage('هذا الرقم مسجل بالفعل');
-      } else {
-        setErrorMessage('حدث خطأ، يرجى المحاولة مرة أخرى');
-      }
-    } else {
-      setStatus('success');
-      setPhone('');
-    }
-  };
   return (
     <footer className="relative bg-dark text-cream">
       {/* Gold accent line at top */}
@@ -55,43 +20,30 @@ export default function Footer() {
             الأناقة والفخامة في مكان واحد.
           </p>
 
-          {/* Signup Section */}
-          <div className="max-w-md mx-auto mb-8 bg-cream/5 p-6 rounded-2xl border border-gold/20">
-            <h3 className="text-gold font-tajawal font-bold text-lg mb-4">اشتركي ليصلك كل جديد</h3>
-            <form onSubmit={handleSubscribe} className="flex flex-col gap-3">
-              <div className="relative">
-                <input
-                  type="tel"
-                  placeholder="01XXXXXXXXX"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  dir="ltr"
-                  className={`w-full px-4 py-3 rounded-xl bg-white/10 border text-cream placeholder-cream/40 focus:outline-none focus:ring-1 transition-colors ${
-                    status === 'error' ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-gold/30 focus:ring-gold focus:border-gold'
-                  }`}
-                />
-              </div>
-              {status === 'error' && <p className="text-red-500 text-sm text-right font-tajawal">{errorMessage}</p>}
-              {status === 'success' && <p className="text-green-400 text-sm text-right font-tajawal">تم تسجيلك بنجاح!</p>}
-              
-              <button
-                type="submit"
-                disabled={status === 'loading'}
-                className="w-full bg-gold hover:bg-gold/90 text-dark font-bold py-3 px-4 rounded-xl transition-all font-tajawal disabled:opacity-70"
-              >
-                {status === 'loading' ? 'جاري الاشتراك...' : 'اشتراك'}
-              </button>
-            </form>
-          </div>
-
           <div className="flex flex-col sm:flex-row justify-center items-center gap-4 sm:gap-6 mb-8 text-sm font-tajawal">
-            <a href="#" className="text-cream/60 hover:text-gold transition-colors duration-300 min-h-[44px] flex items-center justify-center px-4">انستغرام</a>
+            <a href="https://www.instagram.com/ber_store.3?igsh=aGxlaGVzcXAzaDE2" target="_blank" rel="noopener noreferrer" className="text-cream/60 hover:text-gold transition-colors duration-300 min-h-[44px] flex items-center justify-center px-4">انستغرام</a>
             <a href="#" className="text-cream/60 hover:text-gold transition-colors duration-300 min-h-[44px] flex items-center justify-center px-4">تويتر</a>
-            <a href="#" className="text-cream/60 hover:text-gold transition-colors duration-300 min-h-[44px] flex items-center justify-center px-4">واتساب</a>
+            <a href="https://wa.me/201024883837" target="_blank" rel="noopener noreferrer" className="text-cream/60 hover:text-gold transition-colors duration-300 min-h-[44px] flex items-center justify-center px-4">واتساب</a>
           </div>
           <div className="w-32 h-[1px] bg-gradient-to-r from-transparent via-cream/20 to-transparent mx-auto mb-6"></div>
           <div className="text-xs text-cream/40 font-tajawal">
             &copy; {new Date().getFullYear()} Ber Store. جميع الحقوق محفوظة.
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-cream/10 max-w-[200px] mx-auto text-[11px] text-cream/50 text-center font-tajawal">
+            صنع بواسطة <a 
+              href="https://www.instagram.com/omar._ibra12?igsh=MXRsNnlwbTJubXB5YQ==" 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              className="inline-flex items-center gap-[4px] hover:text-[#C9A87C] transition-colors duration-300"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
+                <line x1="17.5" y1="6.5" x2="17.5" y2="6.5"/>
+              </svg>
+              <span>Omar Soliman</span>
+            </a>
           </div>
         </div>
       </div>

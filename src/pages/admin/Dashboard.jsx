@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { Trash2, RefreshCw, CheckCircle, PackageOpen, X } from 'lucide-react';
+import { Trash2, RefreshCw, CheckCircle, PackageOpen, X, Star, MessageSquare } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Loader from '../../components/Loader';
 
@@ -56,6 +56,17 @@ export default function Dashboard() {
   const [loadingSubscribers, setLoadingSubscribers] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  // Reviews state
+  const [reviews, setReviews] = useState([]);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+  const [reviewName, setReviewName] = useState('');
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewHover, setReviewHover] = useState(0);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSuccess, setReviewSuccess] = useState('');
+  const [reviewError, setReviewError] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+
   const availableSizes = ['50', '52', '54', '56', '58', '60', '62'];
   const categories = ['كويتي', 'إماراتي', 'سعودي', 'قطري'];
 
@@ -79,6 +90,16 @@ export default function Dashboard() {
     setLoadingSubscribers(false);
   };
 
+  const fetchReviews = async () => {
+    setLoadingReviews(true);
+    const { data } = await supabase
+      .from('reviews')
+      .select('*')
+      .order('created_at', { ascending: false });
+    setReviews(data || []);
+    setLoadingReviews(false);
+  };
+
   useEffect(() => {
     fetchProducts();
   }, []);
@@ -86,8 +107,52 @@ export default function Dashboard() {
   useEffect(() => {
     if (activeTab === 'subscribers') {
       fetchSubscribers();
+    } else if (activeTab === 'reviews') {
+      fetchReviews();
     }
   }, [activeTab]);
+
+  const handleAddReview = async (e) => {
+    e.preventDefault();
+    setReviewError('');
+    if (!reviewName.trim()) return setReviewError('يجب إدخال الاسم');
+    if (!reviewRating) return setReviewError('يجب اختيار تقييم');
+    if (!reviewComment.trim()) return setReviewError('يجب إدخال التعليق');
+    setSubmittingReview(true);
+    const { error } = await supabase.from('reviews').insert([{
+      name: reviewName.trim(),
+      rating: reviewRating,
+      comment: reviewComment.trim(),
+    }]);
+    setSubmittingReview(false);
+    if (!error) {
+      setReviewSuccess('تمت إضافة الرأي بنجاح');
+      setReviewName('');
+      setReviewRating(0);
+      setReviewComment('');
+      fetchReviews();
+      setTimeout(() => setReviewSuccess(''), 3000);
+    } else {
+      setReviewError('حدث خطأ أثناء الإضافة');
+    }
+  };
+
+  const handleDeleteReview = async (id) => {
+    const confirmed = window.confirm('هل أنت متأكد من حذف هذا التعليق؟');
+    if (!confirmed) return;
+
+    setReviews(prev => prev.filter(r => r.id !== id));
+
+    const { error } = await supabase
+      .from('reviews')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      console.error('Delete error:', error);
+      fetchReviews();
+    }
+  };
 
   const handleCopyNumbers = () => {
     const numbers = subscribers.map(sub => sub.phone).join(',');
@@ -298,7 +363,7 @@ export default function Dashboard() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
         {/* Tabs */}
-        <div className="flex gap-4 mb-8 border-b border-primary-light/30 pb-4">
+        <div className="flex gap-4 mb-8 border-b border-primary-light/30 pb-4 flex-wrap">
           <button
             onClick={() => setActiveTab('products')}
             className={`px-6 py-2 rounded-full font-bold transition-all ${activeTab === 'products' ? 'bg-primary text-white shadow-md' : 'bg-white text-dark/70 hover:bg-primary/10'}`}
@@ -310,6 +375,12 @@ export default function Dashboard() {
             className={`px-6 py-2 rounded-full font-bold transition-all ${activeTab === 'subscribers' ? 'bg-primary text-white shadow-md' : 'bg-white text-dark/70 hover:bg-primary/10'}`}
           >
             المشتركين
+          </button>
+          <button
+            onClick={() => setActiveTab('reviews')}
+            className={`px-6 py-2 rounded-full font-bold transition-all ${activeTab === 'reviews' ? 'bg-primary text-white shadow-md' : 'bg-white text-dark/70 hover:bg-primary/10'}`}
+          >
+            آراء العملاء
           </button>
         </div>
 
@@ -608,7 +679,7 @@ export default function Dashboard() {
             </div>
 
           </div>
-        ) : (
+        ) : activeTab === 'subscribers' ? (
           <div className="bg-white rounded-2xl p-6 shadow-[0_4px_40px_rgba(160,104,122,0.06)] border border-primary-light/30">
             <div className="flex justify-between items-center mb-6 border-b border-primary-light/30 pb-4">
               <h2 className="text-xl font-bold text-dark">المشتركين ({subscribers.length})</h2>
@@ -634,6 +705,141 @@ export default function Dashboard() {
                 ))}
               </div>
             )}
+          </div>
+        ) : (
+          /* ===== REVIEWS TAB ===== */
+          <div className="flex flex-col lg:flex-row gap-8">
+            {/* Add Review Form */}
+            <div className="w-full lg:w-1/3">
+              <div className="bg-white rounded-2xl p-6 shadow-[0_4px_40px_rgba(160,104,122,0.06)] border border-primary-light/30 sticky top-24">
+                <h2 className="text-xl font-bold text-dark mb-6 border-b border-primary-light/30 pb-4 flex items-center gap-2">
+                  <MessageSquare className="w-5 h-5 text-primary" />
+                  إضافة رأي جديد
+                </h2>
+
+                {reviewSuccess && (
+                  <div className="mb-4 p-4 bg-green-50 text-green-700 border border-green-200 rounded-xl flex items-center gap-2">
+                    <CheckCircle className="w-5 h-5" />
+                    {reviewSuccess}
+                  </div>
+                )}
+
+                <form onSubmit={handleAddReview} className="space-y-5">
+                  <div>
+                    <label className="block text-sm font-medium text-dark mb-1">الاسم</label>
+                    <input
+                      type="text"
+                      value={reviewName}
+                      onChange={(e) => setReviewName(e.target.value)}
+                      className="w-full px-4 py-2 rounded-xl border border-dark/15 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors duration-300"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-dark mb-2">التقييم</label>
+                    <div className="flex gap-2 flex-row-reverse justify-end">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setReviewRating(star)}
+                          onMouseEnter={() => setReviewHover(star)}
+                          onMouseLeave={() => setReviewHover(0)}
+                          className="focus:outline-none transition-transform duration-150 hover:scale-110"
+                        >
+                          <Star
+                            className={`w-8 h-8 transition-colors duration-150 ${star <= (reviewHover || reviewRating)
+                              ? 'text-gold fill-gold'
+                              : 'text-dark/20'
+                              }`}
+                            fill={star <= (reviewHover || reviewRating) ? 'currentColor' : 'none'}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-dark mb-1">التعليق</label>
+                    <textarea
+                      value={reviewComment}
+                      onChange={(e) => setReviewComment(e.target.value)}
+                      rows="4"
+                      className="w-full px-4 py-2 rounded-xl border border-dark/15 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors duration-300 resize-none"
+                    />
+                  </div>
+
+                  {reviewError && <p className="text-red-500 text-sm">{reviewError}</p>}
+
+                  <motion.button
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.98 }}
+                    type="submit"
+                    disabled={submittingReview}
+                    className={`shine-effect w-full text-white font-bold py-3 px-4 rounded-full transition-all duration-300 shadow-md flex justify-center items-center gap-2 ${submittingReview ? 'bg-primary/50 cursor-not-allowed' : 'bg-primary hover:bg-primary-dark hover:shadow-lg'
+                      }`}
+                  >
+                    {submittingReview ? (
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : 'إضافة رأي'}
+                  </motion.button>
+                </form>
+              </div>
+            </div>
+
+            {/* Reviews List */}
+            <div className="w-full lg:w-2/3">
+              <div className="bg-white rounded-2xl p-6 shadow-[0_4px_40px_rgba(160,104,122,0.06)] border border-primary-light/30 min-h-[300px]">
+                <div className="flex justify-between items-center mb-6 border-b border-primary-light/30 pb-4">
+                  <h2 className="text-xl font-bold text-dark">الآراء الحالية ({reviews.length})</h2>
+                  <button onClick={fetchReviews} className="p-2 text-dark/50 hover:text-primary transition-colors duration-300">
+                    <RefreshCw className={`w-5 h-5 ${loadingReviews ? 'animate-spin' : ''}`} />
+                  </button>
+                </div>
+
+                {loadingReviews && reviews.length === 0 ? (
+                  <div className="flex justify-center items-center h-40">
+                    <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+                  </div>
+                ) : reviews.length === 0 ? (
+                  <div className="text-center py-16 text-dark/40">لا توجد آراء حالياً.</div>
+                ) : (
+                  <div className="space-y-4">
+                    <AnimatePresence mode="popLayout">
+                      {reviews.map((review, index) => (
+                        <motion.div
+                          key={review.id}
+                          layout
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.3, delay: index * 0.04 }}
+                          className="flex items-start gap-4 p-4 border border-dark/8 rounded-xl hover:bg-cream/50 transition-all duration-300 overflow-hidden"
+                        >
+                          <div className="flex-grow text-right">
+                            <div className="flex items-center justify-end gap-2 mb-1">
+                              <span className="font-bold text-dark">{review.name}</span>
+                              <div className="flex gap-0.5">
+                                {[1, 2, 3, 4, 5].map(s => (
+                                  <Star key={s} className={`w-4 h-4 ${s <= review.rating ? 'text-gold fill-gold' : 'text-dark/20'}`} fill={s <= review.rating ? 'currentColor' : 'none'} />
+                                ))}
+                              </div>
+                            </div>
+                            <p className="text-dark/65 text-sm leading-relaxed">{review.comment}</p>
+                          </div>
+                          <button
+                            onClick={() => handleDeleteReview(review.id)}
+                            className="p-1.5 text-red-500 hover:bg-red-50 rounded-full border border-transparent hover:border-red-200 transition-all duration-300 flex-shrink-0"
+                          >
+                            <Trash2 className="w-5 h-5" />
+                          </button>
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
       </div>

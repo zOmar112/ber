@@ -45,7 +45,7 @@ export default function Contact() {
           <motion.a 
             whileHover={{ y: -2 }}
             whileTap={{ scale: 0.98 }}
-            href="https://wa.me/201000000000" 
+            href="https://wa.me/201024883837" 
             target="_blank" 
             rel="noopener noreferrer"
             className="shine-effect flex items-center justify-center gap-3 w-full bg-[#25D366] hover:bg-[#128C7E] text-white py-4 px-6 rounded-full font-bold text-lg font-tajawal transition-colors shadow-md hover:shadow-lg"
@@ -58,7 +58,7 @@ export default function Contact() {
           <motion.a 
             whileHover={{ y: -2 }}
             whileTap={{ scale: 0.98 }}
-            href="https://instagram.com/placeholder" 
+            href="https://www.instagram.com/ber_store.3?igsh=aGxlaGVzcXAzaDE2" 
             target="_blank" 
             rel="noopener noreferrer"
             className="shine-effect flex items-center justify-center gap-3 w-full bg-gradient-to-r from-[#833AB4] via-[#FD1D1D] to-[#F56040] hover:opacity-90 text-white py-4 px-6 rounded-full font-bold text-lg font-tajawal transition-colors shadow-md hover:shadow-lg"

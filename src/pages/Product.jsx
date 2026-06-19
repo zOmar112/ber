@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
 import Loader from '../components/Loader';
+import ProductCard from '../components/ProductCard';
 import { useCart } from '../context/CartContext';
 import { Download } from 'lucide-react';
 import { toPng } from 'html-to-image';
@@ -36,6 +37,7 @@ const parseColors = (colors) => {
 export default function Product() {
   const { id } = useParams();
   const [product, setProduct] = useState(null);
+  const [relatedProducts, setRelatedProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [mainImageIndex, setMainImageIndex] = useState(0);
 
@@ -58,6 +60,18 @@ export default function Product() {
         .maybeSingle();
 
       setProduct(data);
+
+      if (data) {
+        const { data: related } = await supabase
+          .from('products')
+          .select('*')
+          .eq('category', data.category)
+          .eq('is_sold', false)
+          .neq('id', data.id)
+          .limit(3);
+        setRelatedProducts(related || []);
+      }
+
       setLoading(false);
     };
     fetchProduct();
@@ -87,7 +101,7 @@ export default function Product() {
 
 هل هو متاح؟`;
 
-  const whatsappUrl = `https://wa.me/201000000000?text=${encodeURIComponent(whatsappMessage)}`;
+  const whatsappUrl = `https://wa.me/201024883837?text=${encodeURIComponent(whatsappMessage)}`;
   
   const images = (product.images && product.images.length > 0) 
     ? product.images 
@@ -317,6 +331,18 @@ export default function Product() {
           </motion.div>
 
         </div>
+
+        {relatedProducts && relatedProducts.length > 0 && (
+          <div style={{marginTop: '48px'}}>
+            <div style={{borderTop: '1px solid #C9A87C', marginBottom: '24px'}}/>
+            <h2 style={{textAlign: 'center', marginBottom: '24px'}}>قد يعجبك أيضاً</h2>
+            <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px'}}>
+              {relatedProducts.map(p => (
+                <ProductCard key={p.id} product={p} />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       
       {/* Size Guide Modal */}

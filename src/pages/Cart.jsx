@@ -39,7 +39,7 @@ export default function Cart() {
 
   const handleSendOrder = () => {
     const message = buildMessage();
-    const whatsappUrl = `https://wa.me/201000000000?text=${encodeURIComponent(message)}`;
+    const whatsappUrl = `https://wa.me/201024883837?text=${encodeURIComponent(message)}`;
     window.open(whatsappUrl, '_blank');
     clearCart();
   };
